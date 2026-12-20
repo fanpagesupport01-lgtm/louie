@@ -1,0 +1,51 @@
+import Link from "next/link";
+import { LocalizedText } from "@/components/language-provider";
+import { SiteHeader } from "@/components/site-header";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { SiteWordmark } from "@/components/site-wordmark";
+
+export const dynamic = "force-dynamic";
+
+export default async function EventsPage() {
+  const supabase = await createSupabaseServerClient();
+  const [{ data: events, error }, { data: authData }] = await Promise.all([
+    supabase
+      .from("events")
+      .select("id,title,description,venue,city,country,starts_at,ticket_types(id,name,price,currency,available)")
+      .eq("published", true)
+      .gte("starts_at", new Date().toISOString())
+      .order("starts_at", { ascending: true }),
+    supabase.auth.getUser(),
+  ]);
+
+  return (
+    <>
+      <SiteHeader isSignedIn={Boolean(authData.user)} />
+      <main className="data-page">
+        <div className="eyebrow"><span className="section-index">01</span> <LocalizedText id="comeSing">COME SING WITH ME</LocalizedText></div>
+        <h1><LocalizedText id="tourList">The tour list</LocalizedText></h1>
+        <p className="page-intro"><LocalizedText id="findCity">Find your city, choose your spot, and make a night of it.</LocalizedText></p>
+        {error ? <div className="empty-state"><h3><LocalizedText id="eventUnavailable">Events are temporarily unavailable.</LocalizedText></h3><p>{error.message}</p></div> : null}
+        {!error && events?.length === 0 ? <div className="empty-state"><h3><LocalizedText id="noDates">No dates announced just yet</LocalizedText>.</h3><p><LocalizedText id="comeBackTour">Come back soon for tour news.</LocalizedText></p></div> : null}
+        <div className="event-list">
+          {events?.map((event) => (
+            <article className="event-card" key={event.id}>
+              <div className="date-block"><strong>{new Date(event.starts_at).toLocaleDateString("en-US", { day: "2-digit", timeZone: "UTC" })}</strong><span>{new Date(event.starts_at).toLocaleDateString("en-US", { month: "short", timeZone: "UTC" }).toUpperCase()}</span></div>
+              <div className="event-card-info">
+                <span>{event.city}{event.country ? `, ${event.country}` : ""}</span>
+                <h2>{event.title}</h2>
+                <p>{event.venue} · {new Date(event.starts_at).toLocaleString("en-US", { hour: "numeric", minute: "2-digit", timeZoneName: "short" })}</p>
+                {event.description && <p>{event.description}</p>}
+              </div>
+              <div className="event-card-action">
+                <span>{event.ticket_types?.length ?? 0} <LocalizedText id="ticketCategories">ticket categories</LocalizedText></span>
+                <Link className="button button-lime" href={`/events/${event.id}`}><LocalizedText id="eventDetails">Event details</LocalizedText> <span aria-hidden="true">↗</span></Link>
+              </div>
+            </article>
+          ))}
+        </div>
+      </main>
+      <footer className="site-footer"><Link className="wordmark" href="/"><SiteWordmark /></Link><span className="footer-copy"><LocalizedText id="footerMade">MADE WITH FEELING. © 2026 Louie The Singer.</LocalizedText></span><div className="footer-links"><Link href="/privacy"><LocalizedText id="privacyLink">Privacy &amp; security</LocalizedText></Link></div></footer>
+    </>
+  );
+}
